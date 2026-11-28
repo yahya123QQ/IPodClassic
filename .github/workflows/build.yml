@@ -121,6 +121,11 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
+                  <receiver android:name=".MediaButtonReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MEDIA_BUTTON"/>
+                      </intent-filter>
+                  </receiver>
                   <service
                       android:name=".KeepAliveService"
                       android:exported="false"
@@ -247,7 +252,12 @@ jobs:
           $('np').addEventListener('click',function(e){if(e.target.id=='dlb'){dlTrack(Q[cur]);return}if(e.target.id=='shb'){togShuf();return}A.toggle()},false);
 
           // ---- data ----
-          var PODS=['\u0641\u0646\u062C\u0627\u0646','\u062B\u0645\u0627\u0646\u064A\u0629','The Joe Rogan Experience','TED Talks Daily','Stuff You Should Know','The Daily','Radiolab','Freakonomics Radio'];
+          var PODG=[
+           ['Books',['The Book Review','BBC World Book Club','What Should I Read Next','Backlisted','The Penguin Podcast','Reading Glasses','Bookworm','Novel Pairings','\u0628\u0648\u062F\u0643\u0627\u0633\u062A \u0643\u062A\u0627\u0628','\u0645\u0644\u062E\u0635\u0627\u062A \u0643\u062A\u0628']],
+           ['Arabic',['\u0641\u0646\u062C\u0627\u0646','\u062B\u0645\u0627\u0646\u064A\u0629','\u0633\u064A\u0631\u0629','\u0628\u064A \u0628\u064A \u0633\u064A \u0639\u0631\u0628\u064A','\u0627\u0644\u062C\u0632\u064A\u0631\u0629 \u0628\u0648\u062F\u0643\u0627\u0633\u062A']],
+           ['Talks & Science',['TED Talks Daily','Radiolab','Science Vs','Hidden Brain','Huberman Lab','Lex Fridman Podcast','Stuff You Should Know','Freakonomics Radio','99% Invisible','Revisionist History','Hardcore History']],
+           ['News & Stories',['The Daily','This American Life','Serial','Planet Money','Up First','Radio Atlantic']],
+           ['Self-improvement',['The Diary of a CEO','The Tim Ferriss Show','The School of Greatness','Mel Robbins Podcast','Ten Percent Happier','The Joe Rogan Experience','Armchair Expert']]];
           var SUR=['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
           var curRec={name:'مشاري العفاسي',server:'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/',list:''};
           function pad3(n){return n<10?'00'+n:n<100?'0'+n:''+n}
@@ -278,10 +288,22 @@ jobs:
            shufItem(songsMenu),repItem(songsMenu)]}}
 
           // Podcasts
-          function podMenu(){return{title:'Podcasts',items:[
-           {t:'Search Podcasts',s:'>',f:function(){askQ('pod','Podcast name...')}},
-           {t:'Downloaded',s:libP.length,f:function(){push(songs(libP,'Podcasts',true))}},
-           {t:'Popular Podcasts',s:'>',f:function(){push({title:'Popular',items:PODS.map(function(n){return{t:n,f:function(){podSearch(n)}}})})}}]}}
+          function lastPod(){try{return JSON.parse(localStorage.getItem('lp')||'null')}catch(e){return null}}
+          function podMenu(){var lp=lastPod(),it=[{t:'Search Podcasts',s:'>',f:function(){askQ('pod','Name, or paste an RSS link...')}},
+           {t:'Dopamicaffeine',s:'All episodes',reset:1,f:dopa}];
+           if(lp&&lp.T&&lp.T[lp.i])it.push({t:'Continue listening',s:lp.T[lp.i].t,f:function(){play(lp.T,lp.i)}});
+           PODG.forEach(function(g){it.push({t:g[0],s:'>',f:function(){push({title:g[0],items:g[1].map(function(n){return{t:n,f:function(){podSearch(n)}}})})}})});
+           it.push({t:'Downloaded',s:libP.length,f:function(){push(songs(libP,'Podcasts',true))}});
+           return{title:'Podcasts',items:it,ctx:function(x){if(x.reset){try{localStorage.removeItem('dopa')}catch(e){}toast('Dopamicaffeine reset - pick the show again')}}}}
+          // Dopamicaffeine: search once, remember the chosen show
+          function dopa(){var sv=null;try{sv=JSON.parse(localStorage.getItem('dopa')||'null')}catch(e){}
+           if(sv){episodes(sv);return}
+           var qs=['\u062F\u0648\u0628\u0627\u0645\u064A\u0643\u0627\u0641\u064A\u0646','Dopamicaffeine','Dopamicafeine'],res=[],n=0,seen={};toast('Searching...');
+           qs.forEach(function(q){get('https://itunes.apple.com/search?media=podcast&limit=10&term='+encodeURIComponent(q),function(r){n++;
+            try{JSON.parse(r).results.forEach(function(x){if(x.feedUrl&&!seen[x.collectionId]){seen[x.collectionId]=1;res.push(x)}})}catch(e){}
+            if(n<qs.length)return;
+            if(!res.length){toast('Not found - paste its RSS link in Search Podcasts');return}
+            push({title:'Pick the show',items:res.map(function(x){return{t:x.collectionName,s:x.artistName,img:x.artworkUrl60,f:function(){try{localStorage.setItem('dopa',JSON.stringify({feedUrl:x.feedUrl,collectionName:x.collectionName,artworkUrl100:x.artworkUrl100}))}catch(e){}episodes(x)}}})})})})}
 
           // Quran
           function quranMenu(){return{title:'Quran',items:[
@@ -340,11 +362,14 @@ jobs:
           function askQ(mode,ph){qmode=mode;$('qi').placeholder=ph;$('qb').style.display='block';$('qi').value='';$('sg').innerHTML='';$('qi').focus()}
 
           // ---- playback ----
-          function play(list,i){Q=list.slice();cur=i;A.playQueue(JSON.stringify(Q.map(function(t){return t.p})),i);
+          function isPodT(t){return !!t&&(t.k=='pod'||t.p.indexOf(PDIR)>=0)}
+          function saveLp(){var t=Q[cur];if(!isPodT(t))return;var a=Math.max(0,cur-3);
+           try{localStorage.setItem('lp',JSON.stringify({i:cur-a,T:Q.slice(a,a+300).map(function(x){return{p:x.p,t:x.t,a:x.a,b:x.b,d:x.d,img:x.img,k:'pod'}})}))}catch(e){}}
+          function play(list,i){Q=list.slice();cur=i;var pod=isPodT(Q[i]);A.playQueue(JSON.stringify(Q.map(function(t){return t.p})),i,pod);if(pod)saveLp();
            if(!cs().np)push({title:'Now Playing',np:1});else drawNP()}
           function poll(force){if(!force&&!cs().np&&(++pc%4))return;var s;try{s=JSON.parse(A.state())}catch(e){return}st=s;
            if(s.e>lastE){lastE=s.e;toast(s.m||'Playback error')}if(s.l&&!wasL)toast('Loading...');wasL=!!s.l;
-           if(s.i>=0&&s.i!=cur&&Q[s.i]){cur=s.i;if(cs().np)drawNP()}
+           if(s.i>=0&&s.i!=cur&&Q[s.i]){cur=s.i;saveLp();if(cs().np)drawNP()}
            if(cs().np){var d=s.d||0;
             $('pf').style.width=(d?Math.min(100,s.p*100/d):0)+'%';$('tl').textContent=fmt(s.p/1000);$('tr').textContent='-'+fmt((d-s.p)/1000);
             try{var v=A.volume().split(',');$('vf').style.width=(v[0]*100/v[1])+'%'}catch(e){}
@@ -394,15 +419,16 @@ jobs:
            m.files.forEach(function(f){if(!/\.mp3$/i.test(f.name)||f.format=='Sample')return;var k=(f.title||f.name).toLowerCase();if(seen[k]||T.length>=40)return;seen[k]=1;
             T.push({p:'https://archive.org/download/'+x.identifier+'/'+f.name.split('/').map(encodeURIComponent).join('/'),t:f.title||f.name.replace(/\.mp3$/i,''),a:f.artist||f.creator||a,b:x.title,d:parseFloat(f.length)||0})});
            if(!T.length){toast('No MP3 files here');return}push(trackScreen(T,'Tracks'));toast('Full length. Tap = play, arrow = download')})}
-          function podSearch(q){toast('Searching...');
+          function podSearch(q){if(/^https?:\/\//i.test(q)){episodes({feedUrl:q,collectionName:'Podcast',artworkUrl100:''});return}toast('Searching...');
            get('https://itunes.apple.com/search?media=podcast&limit=20&term='+encodeURIComponent(q),function(r){
             var d;try{d=JSON.parse(r).results}catch(e){}if(!d||!d.length){toast('No results - check Wi-Fi');return}
             push({title:'Podcasts',empty:'No results',items:d.filter(function(x){return x.feedUrl}).map(function(x){return{t:x.collectionName,s:x.artistName,img:x.artworkUrl60,f:function(){episodes(x)}}})})})}
-          function episodes(x){toast('Loading episodes...');get(x.feedUrl,function(r){if(!r){toast('Feed failed');return}
-           var parts=r.split('<item'),T=[],i;
-           for(i=1;i<parts.length&&T.length<40;i++){var p=parts[i],u=/<enclosure[^>]*url=["']([^"']+)["']/.exec(p),t=/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/.exec(p);
-            if(u)T.push({p:u[1].replace(/&amp;/g,'&'),t:t?t[1].trim():'Episode',a:x.collectionName,b:'Podcast',d:0,img:x.artworkUrl100,k:'pod'})}
-           if(!T.length){toast('No episodes');return}push(trackScreen(T,'Episodes'));toast('Tap = play, arrow = download')})}
+          function episodes(x){toast('Loading episodes...');
+           cbs[++cid]=function(r){var L=null;try{L=JSON.parse(r)}catch(e){}
+            if(!L||!L.length){toast('No episodes - check the link / Wi-Fi');return}
+            var T=L.map(function(e){return{p:e.u,t:e.t,a:x.collectionName,b:'Podcast',d:e.d||0,img:x.artworkUrl100,k:'pod'}});
+            push(trackScreen(T,x.collectionName.slice(0,24)));toast(T.length+' episodes. Tap = play (resumes where you stopped)')};
+           A.feed(x.feedUrl,cid)}
           $('qi').oninput=function(){clearTimeout(sgt);var q=this.value.replace(/^\s+|\s+$/g,'');if(q.length<2){$('sg').innerHTML='';return}sgt=setTimeout(function(){suggest(q)},450)};
           $('sg').addEventListener('click',function(e){var n=e.target;while(n&&n!==this&&!(n.getAttribute&&n.getAttribute('data-k')!=null))n=n.parentNode;
            if(n&&n.getAttribute&&n.getAttribute('data-k')!=null){$('qb').style.display='none';$('qi').blur();doSearch(sgq[parseInt(n.getAttribute('data-k'),10)])}},false);
@@ -417,7 +443,7 @@ jobs:
            if(zone)tid=setTimeout(function(){lng=1;ctx()},600)},false);
           W.addEventListener('touchmove',function(e){e.preventDefault();if(zone)return;var p=pt(e),d=p.a-ang;
            if(d>180)d-=360;if(d<-180)d+=360;ang=p.a;acc+=d;moved+=Math.abs(d);
-           var step=cs().np?14:24;
+           var step=cs().np?14:(cs().items&&cs().items.length>60?9:24);
            while(acc>=step){acc-=step;mv(1)}while(acc<=-step){acc+=step;mv(-1)}},false);
           W.addEventListener('touchend',function(e){e.preventDefault();clearTimeout(tid);
            if(zone){if(!lng)sel();return}
@@ -456,6 +482,7 @@ jobs:
           import android.media.AudioManager;
           import android.os.Build;
           import android.os.Bundle;
+          import android.view.KeyEvent;
           import android.view.View;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -498,6 +525,7 @@ jobs:
               @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
               // JS timers stop while hidden (saves battery) - playback itself is native and keeps going
               @Override protected void onPause() { super.onPause(); w.onPause(); }
+              @Override public boolean dispatchKeyEvent(KeyEvent e) { return Buttons.handle(e) || super.dispatchKeyEvent(e); }
               @Override public void onBackPressed() { w.evaluateJavascript("back()", null); }
           }
           EOF_X
@@ -514,16 +542,22 @@ jobs:
           import android.app.PendingIntent;
           import android.app.Service;
           import android.content.BroadcastReceiver;
+          import android.content.ComponentName;
           import android.content.Context;
           import android.content.Intent;
           import android.content.IntentFilter;
           import android.media.AudioManager;
+          import android.media.session.MediaSession;
+          import android.media.session.PlaybackState;
           import android.net.wifi.WifiManager;
           import android.os.Build;
           import android.os.IBinder;
+          import android.view.KeyEvent;
 
-          /** Foreground service: keeps the process alive so music (and auto-advance) continues with the screen off. */
+          /** Foreground service: keeps music playing with the screen off and owns the media session (headset buttons). */
           public class KeepAliveService extends Service {
+              static KeepAliveService inst;
+
               static void start(Context c) {
                   if (c == null) return;
                   try {
@@ -537,6 +571,41 @@ jobs:
               }
 
               WifiManager.WifiLock wl;
+              MediaSession ms;
+
+              /** Tells Android whether we are playing, so headset/Bluetooth buttons are routed to this app. */
+              static void update() {
+                  KeepAliveService s = inst;
+                  if (s == null || s.ms == null) return;
+                  try {
+                      boolean pl = Player.isPlaying();
+                      s.ms.setPlaybackState(new PlaybackState.Builder()
+                          .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                              | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                          .setState(pl ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                              PlaybackState.PLAYBACK_POSITION_UNKNOWN, pl ? 1f : 0f).build());
+                  } catch (Exception e) {}
+              }
+
+              void initSession() {
+                  ms = new MediaSession(this, "iPod");
+                  ms.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+                  try {
+                      Intent mb = new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(new ComponentName(this, MediaButtonReceiver.class));
+                      ms.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 0, mb, Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                  } catch (Exception e) {}
+                  ms.setCallback(new MediaSession.Callback() {
+                      @Override public boolean onMediaButtonEvent(Intent i) {
+                          return Buttons.handle((KeyEvent) i.getParcelableExtra(Intent.EXTRA_KEY_EVENT));
+                      }
+                      @Override public void onPlay() { if (!Player.isPlaying()) Player.toggle(); update(); }
+                      @Override public void onPause() { Player.pause(); update(); }
+                      @Override public void onSkipToNext() { Player.next(); update(); }
+                      @Override public void onSkipToPrevious() { Player.prev(); update(); }
+                  });
+                  ms.setActive(true);
+                  update();
+              }
 
               final BroadcastReceiver noisy = new BroadcastReceiver() {
                   @Override public void onReceive(Context c, Intent i) { Player.pause(); }
@@ -544,7 +613,9 @@ jobs:
 
               @Override public void onCreate() {
                   super.onCreate();
+                  inst = this;
                   registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+                  try { initSession(); } catch (Exception e) {}
                   try {
                       WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                       wl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL, "ipod");
@@ -553,6 +624,9 @@ jobs:
               }
 
               @Override public void onDestroy() {
+                  inst = null;
+                  Buttons.H.removeCallbacks(Buttons.FIRE);
+                  try { if (ms != null) { ms.setActive(false); ms.release(); } } catch (Exception e) {}
                   try { unregisterReceiver(noisy); } catch (Exception e) {}
                   try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) {}
                   super.onDestroy();
@@ -569,13 +643,96 @@ jobs:
                   } else {
                       b = new Notification.Builder(this);
                   }
-                  b.setContentTitle("iPod").setContentText("Playing music")
+                  b.setContentTitle("iPod").setContentText("Playing")
                       .setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(pi).setOngoing(true);
+                  try { if (ms != null) b.setStyle(new Notification.MediaStyle().setMediaSession(ms.getSessionToken())); } catch (Exception e) {}
                   startForeground(1, b.build());
+                  update();
                   return START_STICKY;
               }
 
               @Override public IBinder onBind(Intent i) { return null; }
+          }
+          EOF_X
+
+      - name: Write app/src/main/java/com/ipod/classic/Buttons.java
+        run: |
+          mkdir -p 'app/src/main/java/com/ipod/classic'
+          cat > 'app/src/main/java/com/ipod/classic/Buttons.java' <<'EOF_X'
+          package com.ipod.classic;
+
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.KeyEvent;
+          import android.widget.Toast;
+
+          /** Headset / Bluetooth button logic shared by the media session, the broadcast receiver and the activity.
+           *  1 click = play/pause, 2 clicks = next, 3 clicks = previous. A small toast confirms every action. */
+          public class Buttons {
+              static final Handler H = new Handler(Looper.getMainLooper());
+              static int clicks = 0, lastKey = -1;
+              static long lastTime = -1;
+
+              static final Runnable FIRE = new Runnable() {
+                  public void run() {
+                      int c = clicks;
+                      clicks = 0;
+                      if (c == 1) { Player.toggle(); say(Player.isPlaying() ? "Play" : "Pause"); }
+                      else if (c == 2) { Player.next(); say("Next"); }
+                      else if (c >= 3) { Player.prev(); say("Previous"); }
+                      KeepAliveService.update();
+                  }
+              };
+
+              static void say(String s) {
+                  try { if (Player.app != null) Toast.makeText(Player.app, s, Toast.LENGTH_SHORT).show(); } catch (Exception e) {}
+              }
+
+              /** Returns true when the key is a media key (consumed). */
+              static boolean handle(KeyEvent e) {
+                  if (e == null) return false;
+                  int k = e.getKeyCode();
+                  if (k != KeyEvent.KEYCODE_HEADSETHOOK && k != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && k != KeyEvent.KEYCODE_MEDIA_NEXT
+                      && k != KeyEvent.KEYCODE_MEDIA_PREVIOUS && k != KeyEvent.KEYCODE_MEDIA_PLAY && k != KeyEvent.KEYCODE_MEDIA_PAUSE
+                      && k != KeyEvent.KEYCODE_MEDIA_STOP) return false;
+                  if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
+                  if (e.getEventTime() == lastTime && k == lastKey) return true;     // same event delivered twice
+                  lastTime = e.getEventTime(); lastKey = k;
+                  switch (k) {
+                      case KeyEvent.KEYCODE_HEADSETHOOK:
+                      case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                          clicks++;
+                          H.removeCallbacks(FIRE);
+                          H.postDelayed(FIRE, 450);
+                          break;
+                      case KeyEvent.KEYCODE_MEDIA_NEXT: Player.next(); say("Next"); break;
+                      case KeyEvent.KEYCODE_MEDIA_PREVIOUS: Player.prev(); say("Previous"); break;
+                      case KeyEvent.KEYCODE_MEDIA_PLAY: if (!Player.isPlaying()) Player.toggle(); say("Play"); break;
+                      default: Player.pause(); say("Pause");
+                  }
+                  KeepAliveService.update();
+                  return true;
+              }
+          }
+          EOF_X
+
+      - name: Write app/src/main/java/com/ipod/classic/MediaButtonReceiver.java
+        run: |
+          mkdir -p 'app/src/main/java/com/ipod/classic'
+          cat > 'app/src/main/java/com/ipod/classic/MediaButtonReceiver.java' <<'EOF_X'
+          package com.ipod.classic;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.view.KeyEvent;
+
+          /** Fallback path for headset buttons (used by older Android versions and when the session is not active). */
+          public class MediaButtonReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context c, Intent i) {
+                  if (!Intent.ACTION_MEDIA_BUTTON.equals(i.getAction())) return;
+                  Buttons.handle((KeyEvent) i.getParcelableExtra(Intent.EXTRA_KEY_EVENT));
+              }
           }
           EOF_X
 
@@ -586,8 +743,11 @@ jobs:
           package com.ipod.classic;
 
           import android.content.Context;
+          import android.content.SharedPreferences;
           import android.media.AudioManager;
           import android.media.MediaPlayer;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.os.PowerManager;
           import java.io.File;
           import java.io.FileOutputStream;
@@ -605,23 +765,37 @@ jobs:
               static int idx = -1, repeat = 0, err = 0, streak = 0, gen = 0;   // repeat: 0 off, 1 all, 2 one
               static boolean ready = false, shuffle = false, focusPaused = false, triedCache = false, volSet = false, loading = false;
               static String errMsg = "";
+              static boolean resumable = false;                 // podcasts: remember the position of every episode
+              static SharedPreferences sp;
+              static final Handler SH2 = new Handler(Looper.getMainLooper());
+              static final Runnable SAVER = new Runnable() { public void run() { saveNow(); SH2.postDelayed(this, 5000); } };
+
+              static synchronized void saveNow() {
+                  try {
+                      if (!resumable || sp == null || mp == null || !ready || idx < 0 || idx >= q.size()) return;
+                      sp.edit().putLong(q.get(idx), mp.getCurrentPosition()).apply();
+                  } catch (Exception e) {}
+              }
 
               static final AudioManager.OnAudioFocusChangeListener FL = new AudioManager.OnAudioFocusChangeListener() {
                   public void onAudioFocusChange(int c) {
                       synchronized (Player.class) {
                           try {
                               if (mp == null || !ready) return;
-                              if (c == AudioManager.AUDIOFOCUS_LOSS) { if (mp.isPlaying()) mp.pause(); focusPaused = false; }
+                              if (c == AudioManager.AUDIOFOCUS_LOSS) { if (mp.isPlaying()) mp.pause(); focusPaused = false; KeepAliveService.update(); }
                               else if (c == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { if (mp.isPlaying()) { mp.pause(); focusPaused = true; } }
                               else if (c == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) mp.setVolume(0.3f, 0.3f);
-                              else if (c == AudioManager.AUDIOFOCUS_GAIN) { mp.setVolume(1f, 1f); if (focusPaused) { mp.start(); focusPaused = false; } }
+                              else if (c == AudioManager.AUDIOFOCUS_GAIN) { mp.setVolume(1f, 1f); if (focusPaused) { mp.start(); focusPaused = false; KeepAliveService.update(); } }
                           } catch (Exception e) {}
                       }
                   }
               };
 
-              static synchronized void setQueue(Context c, JSONArray a, int start) {
+              static synchronized void setQueue(Context c, JSONArray a, int start, boolean resume) {
                   app = c.getApplicationContext();
+                  resumable = resume;
+                  sp = app.getSharedPreferences("resume", Context.MODE_PRIVATE);
+                  SH2.removeCallbacks(SAVER);
                   q.clear();
                   for (int i = 0; i < a.length(); i++) q.add(a.optString(i));
                   play(start);
@@ -641,7 +815,16 @@ jobs:
                           mp.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK);
                           mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                               public void onPrepared(MediaPlayer m) {
-                                  synchronized (Player.class) { streak = 0; loading = false; ready = true; m.setVolume(1f, 1f); m.start(); }
+                                  synchronized (Player.class) { streak = 0; loading = false; ready = true; m.setVolume(1f, 1f);
+                                      if (resumable && sp != null && idx >= 0 && idx < q.size()) {     // continue where it stopped
+                                          long pos = sp.getLong(q.get(idx), 0);
+                                          int du = m.getDuration();
+                                          if (pos > 10000 && (du <= 0 || pos < du - 15000)) m.seekTo((int) pos);
+                                      }
+                                      m.start(); KeepAliveService.update();
+                                      SH2.removeCallbacks(SAVER);
+                                      if (resumable) SH2.postDelayed(SAVER, 5000);
+                                  }
                               }
                           });
                           mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
@@ -705,13 +888,18 @@ jobs:
               }
 
               static synchronized void release() {
+                  saveNow();
+                  SH2.removeCallbacks(SAVER);
                   gen++;
                   try { if (mp != null) { mp.release(); mp = null; } } catch (Exception e) {}
                   ready = false; loading = false; q.clear(); idx = -1;
                   KeepAliveService.stop(app);
               }
 
-              static synchronized void done() { if (repeat == 2) play(idx); else next(); }
+              static synchronized void done() {
+                  if (resumable && sp != null && idx >= 0 && idx < q.size()) sp.edit().remove(q.get(idx)).apply();   // finished: next time start over
+                  if (repeat == 2) play(idx); else next();
+              }
 
               static synchronized void next() {
                   int n = idx + 1;
@@ -728,13 +916,18 @@ jobs:
 
               static synchronized void toggle() {
                   if (mp == null || !ready) return;
-                  if (mp.isPlaying()) mp.pause(); else mp.start();
+                  if (mp.isPlaying()) { mp.pause(); saveNow(); } else mp.start();
+                  KeepAliveService.update();
               }
 
-              static synchronized void pause() { try { if (mp != null && ready && mp.isPlaying()) mp.pause(); } catch (Exception e) {} }
+              static synchronized void pause() { try { if (mp != null && ready && mp.isPlaying()) mp.pause(); } catch (Exception e) {} saveNow(); KeepAliveService.update(); }
 
               static synchronized void seek(int ms) {
                   if (ready && mp != null) mp.seekTo(Math.max(0, Math.min(ms, mp.getDuration())));
+              }
+
+              static synchronized boolean isPlaying() {
+                  try { return mp != null && ready && mp.isPlaying(); } catch (Exception e) { return false; }
               }
 
               static synchronized String state() {
@@ -964,8 +1157,8 @@ jobs:
               }
 
               // ---------- playback ----------
-              @JavascriptInterface public void playQueue(String json, int start) {
-                  try { Player.setQueue(a, new JSONArray(json), start); } catch (Exception e) {}
+              @JavascriptInterface public void playQueue(String json, int start, boolean resume) {
+                  try { Player.setQueue(a, new JSONArray(json), start, resume); } catch (Exception e) {}
               }
               @JavascriptInterface public void toggle() { Player.toggle(); }
               @JavascriptInterface public void next() { Player.next(); }
@@ -1051,6 +1244,63 @@ jobs:
                       public void run() {
                           try {
                               js("onHttp(" + id + ",true," + quote(Net.text(url)) + ")");
+                          } catch (Exception e) {
+                              js("onHttp(" + id + ",false,'')");
+                          }
+                      }
+                  }).start();
+              }
+
+              // ---------- podcast feed: parsed natively so shows with hundreds of episodes load fast ----------
+              static final java.util.regex.Pattern PT = java.util.regex.Pattern.compile("<title[^>]*>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", java.util.regex.Pattern.DOTALL);
+              static final java.util.regex.Pattern PU = java.util.regex.Pattern.compile("<enclosure[^>]*?url=[\"']([^\"']+)[\"']");
+              static final java.util.regex.Pattern PD = java.util.regex.Pattern.compile("<itunes:duration>\\s*([^<]+?)\\s*</itunes:duration>");
+
+              static String unesc(String s) {
+                  return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").trim();
+              }
+
+              static void addItem(JSONArray out, String chunk) {
+                  try {
+                      int st = chunk.lastIndexOf("<item");
+                      if (st < 0) return;
+                      String it = chunk.substring(st);
+                      java.util.regex.Matcher mu = PU.matcher(it);
+                      if (!mu.find()) return;
+                      java.util.regex.Matcher mt = PT.matcher(it);
+                      String t = mt.find() ? unesc(mt.group(1)) : "Episode";
+                      long d = 0;
+                      java.util.regex.Matcher md = PD.matcher(it);
+                      if (md.find()) {
+                          String[] p = md.group(1).split(":");
+                          for (String x : p) d = d * 60 + (long) Double.parseDouble(x.trim());
+                      }
+                      out.put(new JSONObject().put("t", t.length() == 0 ? "Episode" : t).put("u", unesc(mu.group(1))).put("d", d));
+                  } catch (Exception e) {}
+              }
+
+              @JavascriptInterface public void feed(final String url, final int id) {
+                  new Thread(new Runnable() {
+                      public void run() {
+                          try {
+                              HttpURLConnection h = Net.open(url);
+                              if (h.getResponseCode() >= 400) throw new IOException("HTTP");
+                              java.io.Reader r = new java.io.InputStreamReader(h.getInputStream(), "UTF-8");
+                              StringBuilder buf = new StringBuilder();
+                              JSONArray out = new JSONArray();
+                              char[] c = new char[16384];
+                              int n; long total = 0;
+                              while ((n = r.read(c)) > 0 && out.length() < 1500 && total < 40000000L) {
+                                  total += n;
+                                  buf.append(c, 0, n);
+                                  int e;
+                                  while ((e = buf.indexOf("</item>")) >= 0) {
+                                      addItem(out, buf.substring(0, e));
+                                      buf.delete(0, e + 7);
+                                  }
+                              }
+                              r.close();
+                              js("onHttp(" + id + ",true," + quote(out.toString()) + ")");
                           } catch (Exception e) {
                               js("onHttp(" + id + ",false,'')");
                           }
